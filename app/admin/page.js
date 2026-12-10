@@ -331,7 +331,7 @@ export default function AdminDashboard() {
         <div className="bg-glow-2"></div>
       </div>
 
-      <div className="app-container" style={{ maxWidth: '1100px' }}>
+      <div className="app-container admin-app" style={{ maxWidth: '1100px' }}>
         {/* Header */}
         <header className="app-header">
           <h1 className="app-logo">
@@ -529,7 +529,7 @@ export default function AdminDashboard() {
             <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', border: isSmtpConfigured ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(147, 51, 234, 0.25)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.85rem' }}>
                 <div>
-                  <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h2 className="admin-smtp-title" style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     ✉️ Outbound SMTP Configuration
                     <span style={{ 
                       fontSize: '0.7rem', 
@@ -609,8 +609,8 @@ export default function AdminDashboard() {
                     Use SSL/TLS (Default ON for port 465)
                   </label>
 
-                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                  <div className="admin-smtp-actions" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div className="admin-smtp-test" style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                       <input
                         type="email"
                         className="input-field"
@@ -664,7 +664,7 @@ export default function AdminDashboard() {
               </div>
 
               {/* Table / List Container */}
-              <div style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border)', background: 'rgba(0,0,0,0.15)' }}>
+              <div className="admin-user-list" style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border)', background: 'rgba(0,0,0,0.15)' }}>
                 {usersLoading ? (
                   <div style={{ padding: '3rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <div className="shimmer" style={{ height: '35px', width: '100%' }}></div>
@@ -681,7 +681,7 @@ export default function AdminDashboard() {
                     <p style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>No users match the search criteria or database is empty.</p>
                   </div>
                 ) : (
-                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '600px' }}>
+                  <table aria-label="User accounts" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                     <thead>
                       <tr style={{ background: 'rgba(255, 255, 255, 0.02)', borderBottom: '1px solid var(--border)' }}>
                         <th style={{ padding: '0.95rem 1.25rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>User Email</th>
@@ -723,7 +723,7 @@ export default function AdminDashboard() {
                                 {user.status}
                               </span>
                             </td>
-                            <td style={{ padding: '0.95rem 1.25rem', textAlign: 'right' }}>
+                            <td className="admin-user-actions" style={{ padding: '0.95rem 1.25rem', textAlign: 'right' }}>
                               <div style={{ display: 'inline-flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                                 <button 
                                   className="btn-secondary" 
