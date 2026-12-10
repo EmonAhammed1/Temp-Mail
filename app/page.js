@@ -67,6 +67,8 @@ export default function Home() {
 
   // Workspace active tab ('mail', 'sent', or 'sms')
   const [activeTab, setActiveTab] = useState('mail');
+  const mailReaderRef = useRef(null);
+  const sentReaderRef = useRef(null);
 
   // Sent Emails & Outbox Analytics state
   const [sentEmails, setSentEmails] = useState([]);
@@ -75,6 +77,7 @@ export default function Home() {
   const [sentFilter, setSentFilter] = useState('all'); // 'all' | 'delivered' | 'opened' | 'failed'
   const [sentSearch, setSentSearch] = useState('');
   const [selectedSentEmail, setSelectedSentEmail] = useState(null);
+  const [isSentDetailOpen, setIsSentDetailOpen] = useState(false);
   const [resendingId, setResendingId] = useState(null);
 
   // SMS state
@@ -83,6 +86,19 @@ export default function Home() {
   const [smsRefreshing, setSmsRefreshing] = useState(false);
   const [copiedSms, setCopiedSms] = useState(false);
   const smsPollIntervalRef = useRef(null);
+
+  const mailDetailOpen = Boolean(selectedEmail || isComposeOpen);
+  const sentDetailOpen = Boolean(isSentDetailOpen && selectedSentEmail);
+
+  useEffect(() => {
+    const sent = activeTab === 'sent';
+    const pane = sent ? sentReaderRef.current : mailReaderRef.current;
+    const isDetailOpen = sent ? sentDetailOpen : activeTab === 'mail' && mailDetailOpen;
+    if (isDetailOpen && window.matchMedia('(max-width: 1100px)').matches) {
+      pane?.focus({ preventScroll: true });
+      pane?.scrollIntoView({ block: 'start' });
+    }
+  }, [activeTab, mailDetailOpen, sentDetailOpen]);
 
   // Toast Notification Helper
   const addToast = (message, type = 'success') => {
@@ -812,7 +828,7 @@ export default function Home() {
 
       {/* Impersonation Warning Banner */}
       {isImpersonated && (
-        <div style={{
+        <div className="impersonation-bar" style={{
           width: '100%',
           background: 'rgba(147, 51, 234, 0.15)',
           backdropFilter: 'blur(10px)',
@@ -847,16 +863,16 @@ export default function Home() {
         </div>
       )}
 
-      <div className="app-container">
+      <div className="app-container mail-app">
         {/* Header */}
         <header className="app-header">
           <h1 className="app-logo">
             Emons <span>Temp Mail</span>
           </h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+          <div className="account-bar">
             {isAuthenticated && (
               <>
-                <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
+                <div className="account-email">
                   Logged in as: <span style={{ color: '#fff', fontWeight: 700 }}>{user?.email}</span>
                 </div>
                 <button className="btn-secondary" style={{ padding: '0.45rem 1rem', borderRadius: '10px', fontSize: '0.8rem' }} onClick={handleLogout}>
@@ -874,7 +890,7 @@ export default function Home() {
         {/* Dynamic Body Content */}
         {!isAuthenticated ? (
           <section className="auth-container">
-            <div className="glass-panel auth-card" style={{ maxWidth: '850px', width: '100%', padding: '2.5rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            <div className="glass-panel auth-card auth-entry">
               
               {/* Main Heading & Mode Switcher */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -914,10 +930,10 @@ export default function Home() {
               )}
 
               {/* Side-by-Side Cartoon Avatar & Inputs Layout */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem', alignItems: 'center' }}>
+              <div className="auth-entry-grid">
                 
                 {/* Left Side: Interactive Cartoon Characters */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.2)', border: '1px solid var(--border)', borderRadius: '16px', padding: '1.5rem 1rem' }}>
+                <div className="auth-illustration">
                   <LoginCartoon 
                     isTypingEmail={focusedField === 'email'} 
                     isTypingPassword={focusedField === 'password'} 
@@ -930,11 +946,13 @@ export default function Home() {
                 {/* Right Side: Auth Form Inputs */}
                 <form onSubmit={handleAuthSubmit} className="auth-form" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <label htmlFor="auth-email" className="auth-label">
                       Email Address
                     </label>
                     <input
+                      id="auth-email"
                       type="email"
+                      autoComplete="email"
                       className="input-field"
                       placeholder="name@example.com"
                       value={authEmail}
@@ -946,11 +964,13 @@ export default function Home() {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <label htmlFor="auth-password" className="auth-label">
                       Password
                     </label>
                     <input
+                      id="auth-password"
                       type="password"
+                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                       className="input-field"
                       placeholder="••••••••"
                       value={authPassword}
@@ -1020,28 +1040,29 @@ export default function Home() {
           </section>
         ) : (
           /* User is logged in and approved -> show dashboard */
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
-            
+          <main className="mail-workspace">
             {/* Top Workspace Tab Switcher */}
-            <div className="workspace-tabs-wrapper">
+            <nav className="workspace-tabs-wrapper" aria-label="Mail workspace">
               <div className="workspace-tabs">
                 <button
                   className={`workspace-tab ${activeTab === 'mail' ? 'active' : ''}`}
+                  aria-pressed={activeTab === 'mail'}
                   onClick={() => setActiveTab('mail')}
                 >
                   <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                   </svg>
-                  Email Inbox
+                  Inbox
                 </button>
                 <button
                   className={`workspace-tab ${activeTab === 'sent' ? 'active' : ''}`}
+                  aria-pressed={activeTab === 'sent'}
                   onClick={() => setActiveTab('sent')}
                 >
                   <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                   </svg>
-                  Sent Outbox & Analytics
+                  Sent
                   {sentStats.total > 0 && (
                     <span style={{
                       background: 'rgba(168, 85, 247, 0.25)',
@@ -1058,28 +1079,29 @@ export default function Home() {
                 </button>
                 <button
                   className={`workspace-tab ${activeTab === 'sms' ? 'active' : ''}`}
+                  aria-pressed={activeTab === 'sms'}
                   onClick={() => setActiveTab('sms')}
                 >
                   <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                   </svg>
-                  SMS Service
+                  SMS
                 </button>
               </div>
-            </div>
+            </nav>
 
             {activeTab === 'mail' ? (
               <>
                 {/* Active Temporary Email Display Banner */}
-                <div className="glass-panel address-display">
+                <div className={`glass-panel address-display ${mailDetailOpen ? 'hide-mobile-pane' : ''}`}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      Active Temporary Address
+                      Your temporary email
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                       <span className="address-text">{activeInbox || 'No active address selected'}</span>
                       {activeInbox && (
-                        <button className="btn-primary btn-icon" onClick={copyAddress} title="Copy Address" style={{ width: '38px', height: '38px', borderRadius: '10px' }}>
+                        <button className="btn-secondary address-copy" onClick={copyAddress} title="Copy Address">
                           {copied ? (
                             <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" style={{ color: 'var(--success)' }}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -1089,11 +1111,12 @@ export default function Home() {
                               <path strokeLinecap="round" strokeLinejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                             </svg>
                           )}
+                          <span>{copied ? 'Copied' : 'Copy'}</span>
                         </button>
                       )}
                     </div>
                   </div>
-                  <div className="address-actions" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                  <div className="address-actions">
                     <button 
                       className="btn-primary" 
                       onClick={handleOpenCompose}
@@ -1102,8 +1125,9 @@ export default function Home() {
                       <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                       </svg>
-                      Compose Mail
+                      Compose
                     </button>
+                    {activeInbox && <a className="btn-secondary mobile-inbox-link" href="#inbox-tools">Inboxes</a>}
                     {activeInbox && (
                       <button 
                         className="btn-danger" 
@@ -1117,11 +1141,12 @@ export default function Home() {
                 </div>
 
                 {/* Resizable 3-Column Workspace Layout */}
-                <div className="resizable-workspace-layout">
+                <div className={`resizable-workspace-layout ${activeInbox ? 'has-inbox' : ''} ${mailDetailOpen ? 'has-mail-detail' : ''}`}>
                   
                   {/* Column 1: Left Sidebar (Custom resizable width) */}
                   {!isSidebarCollapsed ? (
-                    <div className="sidebar-pane" style={{ width: `${sidebarWidth}px`, flexShrink: 0 }}>
+                    <div id="inbox-tools" className="sidebar-pane mailbox-sidebar" style={{ '--pane-width': `${sidebarWidth}px` }}>
+                      {activeInbox && <a className="btn-secondary mobile-inbox-link" href="#mail-list">Back to inbox</a>}
                       
                       {/* Compose Button */}
                       <button className="btn-compose" onClick={handleOpenCompose}>
@@ -1247,7 +1272,7 @@ export default function Home() {
                     </div>
                   ) : (
                     /* Collapsed Sidebar Rail */
-                    <div style={{ width: '48px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+                    <div id="inbox-tools" className="mailbox-sidebar collapsed-sidebar">
                       <button 
                         className="glass-panel" 
                         onClick={() => setIsSidebarCollapsed(false)}
@@ -1257,6 +1282,7 @@ export default function Home() {
                         <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" style={{ color: 'var(--primary-hover)' }}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                         </svg>
+                        <span>Expand inbox tools</span>
                       </button>
                       <button 
                         className="btn-primary" 
@@ -1283,20 +1309,20 @@ export default function Home() {
                   )}
 
                   {/* Column 2: Emails List (Custom resizable width) */}
-                  <div className={`glass-panel inbox-list-pane ${selectedEmail || isComposeOpen ? 'hide-mobile-pane' : 'mobile-view-list'}`} style={{ width: `${listWidth}px`, flexShrink: 0 }}>
+                  <div id="mail-list" className={`glass-panel inbox-list-pane mailbox-list ${mailDetailOpen ? 'hide-mobile-pane' : ''}`} style={{ '--pane-width': `${listWidth}px` }}>
                     
                     {/* Pane Header with Title, Stats & Filter */}
                     <div className="pane-header" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.75rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div className="mail-list-heading">
                         <h2 className="pane-title">
-                          Emails
+                          Inbox
                           <span className="badge">{emails.length}</span>
                         </h2>
                         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                           <button 
-                            className="btn-primary"
+                            className="btn-primary mail-list-compose"
                             onClick={handleOpenCompose}
-                            style={{ padding: '0.25rem 0.65rem', borderRadius: '8px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                            style={{ padding: '0.25rem 0.65rem', borderRadius: '8px', fontSize: '0.78rem', gap: '0.3rem' }}
                             title="Compose new mail"
                           >
                             <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -1490,7 +1516,7 @@ export default function Home() {
                   </div>
 
                   {/* Column 3: Email Reader OR New Email Composer (Flex 1 - Takes remaining space) */}
-                  <div className="content-pane" style={{ flexGrow: 1, minWidth: '320px' }}>
+                  <div ref={mailReaderRef} tabIndex={-1} className="content-pane mail-detail-pane">
                     {isComposeOpen ? (
                       /* Compose New Email Panel */
                       <div className="glass-panel compose-card">
@@ -1656,7 +1682,7 @@ export default function Home() {
                       </div>
                     ) : selectedEmail ? (
                       /* Email Reader View */
-                      <div className={`glass-panel email-reader-pane ${selectedEmail ? 'mobile-view-reader' : 'hide-mobile-pane'}`}>
+                      <div className="glass-panel email-reader-pane">
                         {/* Back to list button for mobile */}
                         <button className="btn-back-mobile" onClick={() => setSelectedEmail(null)}>
                           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -1959,7 +1985,7 @@ export default function Home() {
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                       <span className="address-text">{(process.env.NEXT_PUBLIC_TWILIO_NUMBER || '+13342318047').trim()}</span>
-                      <button className="btn-primary btn-icon" onClick={copyTwilioNumber} title="Copy Number" style={{ width: '38px', height: '38px', borderRadius: '10px' }}>
+                      <button className="btn-secondary address-copy" onClick={copyTwilioNumber} title="Copy Number">
                         {copiedSms ? (
                           <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" style={{ color: 'var(--success)' }}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -1969,15 +1995,14 @@ export default function Home() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                           </svg>
                         )}
+                        <span>{copiedSms ? 'Copied' : 'Copy'}</span>
                       </button>
                     </div>
-                  </div>
-                  <div className="address-actions" style={{ minHeight: '46px' }}>
                   </div>
                 </div>
 
                 {/* SMS Grid Workspace (Left Sidebar Info, Right SMS Content) */}
-                <div className="main-dashboard-grid">
+                <div className="main-dashboard-grid sms-workspace">
                   {/* Left Sidebar Pane: Instructions */}
                   <div className="sidebar-pane">
                     <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -2132,12 +2157,12 @@ export default function Home() {
                 </div>
 
                 {/* Sent Dashboard Split Layout (List + Inspector) */}
-                <div className="sent-dashboard-layout">
+                <div className={`sent-dashboard-layout ${sentDetailOpen ? 'has-sent-detail' : ''}`}>
                   {/* Left List Pane */}
-                  <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minHeight: '520px' }}>
+                  <div className="glass-panel sent-list-pane">
                     {/* Header & Filter Tabs */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <div style={{ display: 'flex', gap: '0.35rem', background: 'rgba(0,0,0,0.3)', padding: '0.25rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                      <div className="sent-filter-options">
                         {['all', 'delivered', 'opened', 'failed'].map((st) => (
                           <button
                             key={st}
@@ -2200,7 +2225,10 @@ export default function Home() {
                             <div
                               key={item._id}
                               className={`sent-item ${isSelected ? 'selected' : ''}`}
-                              onClick={() => setSelectedSentEmail(item)}
+                              onClick={() => {
+                                setSelectedSentEmail(item);
+                                setIsSentDetailOpen(true);
+                              }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                                 <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff' }}>
@@ -2215,7 +2243,7 @@ export default function Home() {
                                 {item.subject || '(No Subject)'}
                               </div>
 
-                              <div style={{ fontSize: '0.75rem', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div className="sent-item-meta">
                                 <span>From: {item.from}</span>
                                 <span>{dateStr}</span>
                               </div>
@@ -2227,9 +2255,10 @@ export default function Home() {
                   </div>
 
                   {/* Right Detail / Inspector Pane */}
-                  <div className="glass-panel" style={{ minHeight: '520px', display: 'flex', flexDirection: 'column' }}>
+                  <div ref={sentReaderRef} tabIndex={-1} className="glass-panel sent-detail-pane">
                     {selectedSentEmail ? (
                       <div className="sent-inspector">
+                        <button type="button" className="btn-back-mobile" onClick={() => setIsSentDetailOpen(false)}>← Back to sent mail</button>
                         {/* Header / Meta Bar */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
                           <div>
@@ -2307,12 +2336,12 @@ export default function Home() {
 
               </div>
             )}
-          </div>
+          </main>
         )}
       </div>
 
       {/* Toast Notification System */}
-      <div className="toast-container">
+      <div className="toast-container" aria-live="polite">
         {toasts.map((toast) => (
           <div key={toast.id} className="toast" style={{ borderColor: toast.type === 'error' ? 'var(--error)' : 'rgba(255,255,255,0.1)' }}>
             {toast.type === 'success' ? (
