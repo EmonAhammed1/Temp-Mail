@@ -1330,9 +1330,10 @@ export default function Home() {
                             </svg>
                             Compose
                           </button>
-                          {emails.length > 0 && (
+                          {activeInbox && (
                             <button 
                               onClick={() => fetchEmails(true)}
+                              disabled={refreshing}
                               className="btn-secondary" 
                               style={{ padding: '0.25rem 0.55rem', borderRadius: '8px', fontSize: '0.78rem' }}
                               title="Manual refresh"
