@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
 import Email from '@/models/Email';
 import Inbox from '@/models/Inbox';
+import User from '@/models/User';
 
 export async function POST(req) {
   try {
@@ -37,7 +37,6 @@ export async function POST(req) {
     }
 
     // 4.5 Check if the user owning this inbox is approved
-    const User = mongoose.models.User || mongoose.model('User');
     const user = await User.findById(inbox.userId).lean();
     if (!user || user.status !== 'approved') {
       console.log(`[API Incoming] Ignored email for ${cleanTo} because the user status is ${user?.status || 'not found'}`);
