@@ -21,7 +21,8 @@ export default function SharedInboxes({ addToast }) {
   const [inboxes, setInboxes] = useState(null); // null until loaded
   const [loadError, setLoadError] = useState('');
   const [prefix, setPrefix] = useState('');
-  const [busy, setBusy] = useState(''); // 'create' or the id of the inbox being changed
+  const [tempamailLink, setTempamailLink] = useState('');
+  const [busy, setBusy] = useState(''); // 'create', 'import' or the id of the inbox being changed
 
   useEffect(() => {
     request('GET')
@@ -40,12 +41,12 @@ export default function SharedInboxes({ addToast }) {
     }
   };
 
-  const createInbox = (e) => {
+  const create = (e, key, body, clearField) => {
     e.preventDefault();
-    run('create', async () => {
-      const { inbox } = await request('POST', { body: { prefix } });
+    run(key, async () => {
+      const { inbox } = await request('POST', { body });
       setInboxes((prev) => [inbox, ...(prev || [])]);
-      setPrefix('');
+      clearField('');
       addToast(`${inbox.address} created with its share link`);
     });
   };
@@ -69,7 +70,10 @@ export default function SharedInboxes({ addToast }) {
   };
 
   const deleteInbox = (inbox) => {
-    if (!confirm(`Delete ${inbox.address}?\nIts link and all its emails will be removed permanently.`)) return;
+    const effect = inbox.isTempamail
+      ? 'Its share link will stop working. The mailbox on tempamail.com is not touched.'
+      : 'Its link and all its emails will be removed permanently.';
+    if (!confirm(`Delete ${inbox.address}?\n${effect}`)) return;
     run(inbox._id, async () => {
       await request('DELETE', { query: `?id=${inbox._id}` });
       setInboxes((prev) => prev.filter((item) => item._id !== inbox._id));
@@ -84,7 +88,7 @@ export default function SharedInboxes({ addToast }) {
         <p>Create an email address with a private link. Anyone with the link can read every email it receives, without logging in.</p>
       </div>
 
-      <form className="shared-create" onSubmit={createInbox}>
+      <form className="shared-create" onSubmit={(e) => create(e, 'create', { prefix }, setPrefix)}>
         <input
           type="text"
           className="input-field"
@@ -101,6 +105,25 @@ export default function SharedInboxes({ addToast }) {
         </button>
       </form>
 
+      <form className="shared-create" onSubmit={(e) => create(e, 'import', { tempamailLink }, setTempamailLink)}>
+        <input
+          type="text"
+          inputMode="url"
+          className="input-field"
+          aria-label="tempamail.com link"
+          placeholder="Or paste a tempamail.com link (https://tempamail.com/access?key=...)"
+          value={tempamailLink}
+          onChange={(e) => setTempamailLink(e.target.value)}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          required
+        />
+        <button type="submit" className="btn-primary" disabled={busy === 'import'}>
+          {busy === 'import' ? 'Generating...' : 'Generate Link'}
+        </button>
+      </form>
+
       {loadError ? (
         <p className="shared-warning" role="alert">Could not load shared inboxes: {loadError}</p>
       ) : !inboxes ? (
@@ -113,7 +136,9 @@ export default function SharedInboxes({ addToast }) {
             <li key={inbox._id}>
               <div className="shared-inbox-info">
                 <strong>{inbox.address}</strong>
-                <span>{inbox.emailCount} {inbox.emailCount === 1 ? 'email' : 'emails'}</span>
+                <span>
+                  {inbox.isTempamail ? 'from tempamail.com' : `${inbox.emailCount} ${inbox.emailCount === 1 ? 'email' : 'emails'}`}
+                </span>
                 <input
                   className="input-field"
                   aria-label={`Share link for ${inbox.address}`}

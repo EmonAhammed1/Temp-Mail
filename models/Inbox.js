@@ -28,6 +28,11 @@ const InboxSchema = new mongoose.Schema({
     unique: true,
     sparse: true,
   },
+  // Set when the mailbox lives on tempamail.com; its emails are read from there. Secret, like a password
+  tempamailKey: {
+    type: String,
+    select: false,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

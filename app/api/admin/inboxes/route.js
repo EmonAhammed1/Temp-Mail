@@ -5,10 +5,18 @@ import dbConnect from '@/lib/db';
 import Email from '@/models/Email';
 import Inbox from '@/models/Inbox';
 import { isAdminRequest } from '@/lib/auth';
+import { fetchAddress, parseAccessLink } from '@/lib/tempamail';
 
 const DOMAIN = process.env.NEXT_PUBLIC_DOMAIN || 'lumina-mail.my';
 
 const createShareToken = () => crypto.randomBytes(32).toString('base64url');
+
+// What the admin panel needs; the tempamail.com key itself stays on the server
+const toAdminView = ({ tempamailKey, ...inbox }, emailCount) => ({
+  ...inbox,
+  isTempamail: Boolean(tempamailKey),
+  emailCount,
+});
 
 const unauthorized = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -23,7 +31,7 @@ export async function GET(req) {
 
   try {
     await dbConnect();
-    const inboxes = await Inbox.find({ createdByAdmin: true }).sort({ createdAt: -1 }).lean();
+    const inboxes = await Inbox.find({ createdByAdmin: true }).select('+tempamailKey').sort({ createdAt: -1 }).lean();
     const counts = await Email.aggregate([
       { $match: { to: { $in: inboxes.map((inbox) => inbox.address) } } },
       { $group: { _id: '$to', count: { $sum: 1 } } },
@@ -32,22 +40,54 @@ export async function GET(req) {
 
     return NextResponse.json({
       success: true,
-      inboxes: inboxes.map((inbox) => ({
-        ...inbox,
-        emailCount: countByAddress.get(inbox.address) || 0,
-      })),
+      inboxes: inboxes.map((inbox) => toAdminView(inbox, countByAddress.get(inbox.address) || 0)),
     });
   } catch (error) {
     return serverError('GET', error);
   }
 }
 
-// POST /api/admin/inboxes - Create an inbox and its share link (body: { prefix }; empty prefix = random)
+async function createInbox(fields) {
+  const inbox = await Inbox.create({ ...fields, createdByAdmin: true, shareToken: createShareToken() });
+  return NextResponse.json({ success: true, inbox: toAdminView(inbox.toObject(), 0) }, { status: 201 });
+}
+
+async function createFromTempamail(link) {
+  const tempamailKey = typeof link === 'string' ? parseAccessLink(link) : null;
+  if (!tempamailKey) {
+    return NextResponse.json(
+      { error: 'Paste the full link, like https://tempamail.com/access?key=...' },
+      { status: 400 }
+    );
+  }
+
+  let address;
+  try {
+    address = await fetchAddress(tempamailKey);
+  } catch (error) {
+    console.error('[API Admin Inboxes] tempamail.com error:', error.message);
+    return NextResponse.json({ error: 'tempamail.com did not answer. Try again in a moment.' }, { status: 502 });
+  }
+  if (!address) {
+    return NextResponse.json({ error: 'tempamail.com does not know this link. It may have been deleted.' }, { status: 400 });
+  }
+
+  await dbConnect();
+  if (await Inbox.exists({ address })) {
+    return NextResponse.json({ error: `${address} already has a link in the list` }, { status: 409 });
+  }
+  return createInbox({ address, tempamailKey });
+}
+
+// POST /api/admin/inboxes - Create an inbox and its share link
+// body: { prefix } for a new address here (empty = random), or { tempamailLink } for an existing tempamail.com mailbox
 export async function POST(req) {
   if (!isAdminRequest(req)) return unauthorized();
 
   try {
-    const { prefix } = await req.json();
+    const { prefix, tempamailLink } = await req.json();
+    if (tempamailLink !== undefined) return await createFromTempamail(tempamailLink);
+
     const requested = typeof prefix === 'string' ? prefix.trim().toLowerCase() : '';
 
     if (requested && !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(requested)) {
@@ -64,16 +104,7 @@ export async function POST(req) {
       return NextResponse.json({ error: 'This email address is already in use' }, { status: 409 });
     }
 
-    const inbox = await Inbox.create({
-      address,
-      createdByAdmin: true,
-      shareToken: createShareToken(),
-    });
-
-    return NextResponse.json(
-      { success: true, inbox: { ...inbox.toObject(), emailCount: 0 } },
-      { status: 201 }
-    );
+    return await createInbox({ address });
   } catch (error) {
     if (error.code === 11000) {
       return NextResponse.json({ error: 'This email address is already in use' }, { status: 409 });

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 
 const POLL_INTERVAL_MS = 5000;
 
-// No allow-scripts on the iframe: a script in an email could read this page's URL, which holds the secret token
+// Never add allow-scripts to the iframe: a script in an email could read this page's URL, which holds the secret token.
+// allow-same-origin is only there so fitEmail can measure the email, and is safe while scripts stay blocked.
 const emailDocument = (html) => `<!DOCTYPE html>
 <html>
   <head>
@@ -12,13 +13,24 @@ const emailDocument = (html) => `<!DOCTYPE html>
     <meta name="referrer" content="no-referrer">
     <base target="_blank">
     <style>
-      body { margin: 0; padding: 16px; font: 14px/1.6 system-ui, sans-serif; color: #333; background: #fff; overflow-wrap: anywhere; }
+      body { margin: 0; padding: 16px; font: 14px/1.6 system-ui, sans-serif; color: #333; background: #fff; overflow-wrap: break-word; }
       img, table { max-width: 100%; }
       img { height: auto; }
+      a { overflow-wrap: anywhere; }
+      .fit, .fit :not(img) { width: auto !important; min-width: 0 !important; max-width: 100% !important; }
     </style>
   </head>
   <body>${html}</body>
 </html>`;
+
+// Emails are often built at a fixed desktop width: on a narrow screen drop the fixed widths, then shrink what is still too wide
+const fitEmail = ({ target }) => {
+  const doc = target.contentDocument;
+  if (!doc?.body) return;
+  const { documentElement: root, body } = doc;
+  if (root.scrollWidth > root.clientWidth) body.classList.add('fit');
+  if (root.scrollWidth > root.clientWidth) body.style.zoom = Math.max(0.5, root.clientWidth / root.scrollWidth);
+};
 
 const formatDate = (date) => new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -34,6 +46,7 @@ export default function SharedInbox({ token }) {
   useEffect(() => {
     let timer;
     let cancelled = false;
+    let pollMs = POLL_INTERVAL_MS;
 
     const load = async () => {
       let next = 'error';
@@ -45,6 +58,7 @@ export default function SharedInbox({ token }) {
         ]);
         const data = await res.json();
         if (cancelled) return;
+        if (data.pollMs) pollMs = data.pollMs;
         if (res.ok) {
           setAddress(data.address);
           setEmails(data.emails);
@@ -57,7 +71,7 @@ export default function SharedInbox({ token }) {
       }
       setStatus(next);
       setRefreshing(false);
-      if (next !== 'invalid') timer = setTimeout(load, POLL_INTERVAL_MS);
+      if (next !== 'invalid') timer = setTimeout(load, pollMs);
     };
 
     load();
@@ -137,7 +151,8 @@ export default function SharedInbox({ token }) {
                     key={selected._id}
                     className="shared-body"
                     title="Email content"
-                    sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                    onLoad={fitEmail}
                     srcDoc={emailDocument(selected.bodyHtml)}
                   />
                 ) : (
