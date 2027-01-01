@@ -1890,16 +1890,29 @@ html, body {
 .shared-inbox-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* Shared inboxes: public link page */
-.shared-address { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
-.shared-address > div { min-width: 0; }
-.shared-layout { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 1rem; align-items: start; }
-.shared-list, .shared-reader { min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
-.shared-card { width: 100%; flex: none; font: inherit; color: inherit; text-align: left; }
-.shared-reader .reader-header { margin-bottom: 0; padding-bottom: 1rem; }
-.shared-reader .reader-body-text { overflow-wrap: anywhere; }
-.shared-body { height: 65vh; }
-
-@media (max-width: 1100px) {
-  .shared-layout { grid-template-columns: minmax(0, 1fr); }
-  .shared-layout.has-selection .shared-list, .shared-layout:not(.has-selection) .shared-reader { display: none; }
-}
+.mail-app.shared-page { max-width: 800px; }
+.shared-main { display: flex; flex-direction: column; gap: 1rem; }
+.shared-title { margin-top: 1rem; text-align: center; font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 800; color: #fff; }
+.shared-mail { padding: 1.25rem 1rem; border: 2px solid #66518d; border-radius: 12px; background: #15141f; color: #fff; text-align: center; font-size: clamp(1.05rem, 4.8vw, 1.75rem); font-weight: 700; overflow-wrap: anywhere; user-select: all; }
+.shared-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.shared-actions button { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; font-size: 1rem; }
+.shared-actions svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shared-spin { animation: spin .8s linear infinite; }
+.shared-box { min-height: 320px; padding: 1.25rem; border: 1px solid #2b2938; border-radius: 12px; background: #15141f; }
+.shared-box h2 { font-size: 1.3rem; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
+.shared-box-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; padding-bottom: 1rem; border-bottom: 1px solid #2b2938; }
+.shared-box-head p, .shared-time { color: #aaa7b8; font-size: .82rem; }
+.shared-box .shared-warning { padding-top: .75rem; }
+.shared-waiting { padding: 4rem 1rem; text-align: center; color: #aaa7b8; font-size: 1.1rem; font-weight: 600; }
+.shared-mails { list-style: none; }
+.shared-mails button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem 1rem; padding: 1rem .5rem; border: 0; border-bottom: 1px solid #2b2938; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shared-mails button:hover { background: #ffffff0a; }
+.shared-from, .shared-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shared-from { color: #c9c6d6; font-size: .9rem; }
+.shared-subject { grid-column: 1 / -1; color: #fff; font-weight: 700; }
+.shared-back { min-height: 44px; border: 0; background: none; color: #dfcaff; font: inherit; font-weight: 600; cursor: pointer; }
+.shared-email-head { margin: .5rem 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid #2b2938; }
+.shared-email-head p { margin-top: .35rem; color: #aaa7b8; font-size: .9rem; overflow-wrap: anywhere; }
+.shared-email-head span { color: #fff; }
+.shared-body { display: block; width: 100%; height: 65vh; border: 0; border-radius: 8px; background: #fff; }
+.shared-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
