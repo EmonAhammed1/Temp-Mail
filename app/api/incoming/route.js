@@ -36,11 +36,13 @@ export async function POST(req) {
       return NextResponse.json({ success: false, message: 'Recipient inbox not active/found' }, { status: 202 });
     }
 
-    // 4.5 Check if the user owning this inbox is approved
-    const user = await User.findById(inbox.userId).lean();
-    if (!user || user.status !== 'approved') {
-      console.log(`[API Incoming] Ignored email for ${cleanTo} because the user status is ${user?.status || 'not found'}`);
-      return NextResponse.json({ success: false, message: 'Recipient account is not approved' }, { status: 202 });
+    // 4.5 Check if the user owning this inbox is approved (admin-created inboxes have no owner)
+    if (!inbox.createdByAdmin) {
+      const user = await User.findById(inbox.userId).lean();
+      if (!user || user.status !== 'approved') {
+        console.log(`[API Incoming] Ignored email for ${cleanTo} because the user status is ${user?.status || 'not found'}`);
+        return NextResponse.json({ success: false, message: 'Recipient account is not approved' }, { status: 202 });
+      }
     }
 
     // 5. Save incoming email

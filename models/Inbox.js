@@ -12,8 +12,21 @@ const InboxSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true,
+    // Admin-created inboxes belong to no user
+    required: function () {
+      return !this.createdByAdmin;
+    },
     index: true,
+  },
+  createdByAdmin: {
+    type: Boolean,
+    default: false,
+  },
+  // Secret part of the public /shared/<token> link (admin-created inboxes only)
+  shareToken: {
+    type: String,
+    unique: true,
+    sparse: true,
   },
   createdAt: {
     type: Date,

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import SharedInboxes from './SharedInboxes';
 
 export default function AdminDashboard() {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
@@ -642,6 +643,9 @@ export default function AdminDashboard() {
                 </div>
               </form>
             </div>
+
+            {/* Admin-created inboxes with shareable links */}
+            <SharedInboxes addToast={addToast} />
 
             {/* User List Panel */}
             <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
